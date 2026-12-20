@@ -1,13 +1,12 @@
 <!doctype html>
 <html lang="fa" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><title>پنل مدیریت | پارس پردازش پویا</title><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="stylesheet" href="../style.css"><style>
-.admin-wrap{max-width:1100px;margin:45px auto;padding:20px}.admin-card{background:#fff;border:1px solid #e7edf7;border-radius:20px;padding:28px;box-shadow:0 12px 35px #14264a0b}.admin-card h1{color:#101c3a;font-size:24px;margin-top:0}.admin-card p,.muted{color:#75819a;font-size:13px;line-height:2}.login-form{max-width:430px;margin:auto}.field{display:block;margin:14px 0;color:#34415d;font-size:13px;font-weight:700}.field input{width:100%;box-sizing:border-box;margin-top:8px;padding:13px;border:1px solid #dce4f1;border-radius:11px;font:inherit}.primary{border:0;border-radius:12px;background:#246fe5;color:white;padding:13px 22px;font:inherit;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}.notice{margin:14px 0;font-size:13px;color:#52617d}.notice.error{color:#c0394a}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:right;padding:13px 10px;border-bottom:1px solid #edf1f7;font-size:13px}th{color:#64718b;background:#f7f9fd}td{color:#253451}.download{color:#216fe5;text-decoration:none;font-weight:700}.danger{border:0;border-radius:10px;background:#fdecef;color:#c0394a;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.danger:disabled{opacity:.5}.empty{text-align:center;padding:35px;color:#7a879d}.back{display:inline-block;margin-top:18px;color:#2878f0;text-decoration:none;font-size:13px}
+.admin-wrap{max-width:1100px;margin:45px auto;padding:20px}.admin-card{background:#fff;border:1px solid #e7edf7;border-radius:20px;padding:28px;box-shadow:0 12px 35px #14264a0b}.admin-card h1{color:#101c3a;font-size:24px;margin-top:0}.admin-card p,.muted{color:#75819a;font-size:13px;line-height:2}.login-form{max-width:430px;margin:auto}.field{display:block;margin:14px 0;color:#34415d;font-size:13px;font-weight:700}.field input{width:100%;box-sizing:border-box;margin-top:8px;padding:13px;border:1px solid #dce4f1;border-radius:11px;font:inherit}.primary{border:0;border-radius:12px;background:#246fe5;color:white;padding:13px 22px;font:inherit;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}.notice{margin:14px 0;font-size:13px;color:#52617d}.notice.error{color:#c0394a}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:right;padding:13px 10px;border-bottom:1px solid #edf1f7;font-size:13px}th{color:#64718b;background:#f7f9fd}td{color:#253451}.download{color:#216fe5;text-decoration:none;font-weight:700;cursor:pointer;background:none;border:0;font:inherit;font-size:13px;padding:0}.download.done{color:#1c8a4b}.download.busy{color:#a06a00}.danger{border:0;border-radius:10px;background:#fdecef;color:#c0394a;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.danger:disabled{opacity:.5}.back{display:inline-block;margin-top:18px;color:#2878f0;text-decoration:none;font-size:13px}.badge{display:inline-block;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700}.badge.ok{background:#e7f8ee;color:#1c8a4b}.badge.wait{background:#fff5dd;color:#a06a00}
 </style></head><body>
 <header class="topbar"><a class="brand" href="../"><span class="brand-mark">پ</span><span><b>پارس پردازش پویا</b><small>پنل مدیریت</small></span></a><a class="admin-link" href="../">صفحه ارسال فایل ↗</a></header>
 <main class="admin-wrap"><section class="admin-card">
 <div id="loginPanel" class="login-form"><h1>ورود مدیر</h1><p>برای مشاهده فایل‌های دریافتی، با حساب مدیر سامانه وارد شو.</p><form id="loginForm"><label class="field">ایمیل مدیر<input id="email" type="email" autocomplete="username" required></label><label class="field">رمز عبور<input id="password" type="password" autocomplete="current-password" required></label><button class="primary" id="loginBtn" type="submit">ورود به پنل</button></form><div class="notice" id="loginNotice" role="status"></div></div>
 <div id="dashboard" hidden><div class="toolbar"><div><h1>فایل‌های دریافتی</h1><p class="muted">فقط حساب مدیر مجاز به مشاهده این فهرست است.</p></div><div><button class="primary" id="refreshBtn" type="button">بروزرسانی</button> <button class="primary" id="logoutBtn" type="button">خروج</button></div></div><div class="notice" id="dashNotice" role="status"></div><div class="table-wrap"><table><thead><tr><th>نام فرستنده</th><th>شماره تماس</th><th>نام فایل</th><th>حجم</th><th>تاریخ</th><th>دریافت</th></tr></thead><tbody id="uploadsBody"></tbody></table></div></div>
 <a class="back" href="../">← بازگشت به صفحه اصلی</a></section></main>
-<!-- jsDelivr اول؛ اگر در دسترس نبود unpkg -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"></script>
 <script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"><\/script>')</script>
 <script src="../config.js"></script><script>
@@ -17,16 +16,55 @@ if(!c.SUPABASE_URL||!c.SUPABASE_ANON_KEY){$("loginNotice").textContent="فایل
 if(!window.supabase){$("loginNotice").textContent="کتابخانه اتصال بارگذاری نشد. اینترنت یا دسترسی به CDN را بررسی کن و صفحه را دوباره بارگذاری کن.";return}
 const client=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);
 const showLogin=()=>{$("loginPanel").hidden=false;$("dashboard").hidden=true};
-async function loadFiles(){const note=$("dashNotice"),body=$("uploadsBody");note.textContent="در حال دریافت فهرست...";body.replaceChildren();const {data,error}=await client.from("upload").select("id,created_at,full_name,phone,file_name,file_path,file_size").order("created_at",{ascending:false}).limit(200);if(error){note.textContent="خطا در دریافت اطلاعات: "+error.message;return}
-if(!data.length){note.textContent="هنوز فایلی دریافت نشده است.";return}
-note.textContent=data.length+" مورد آخر نمایش داده می‌شود.";
-for(const item of data){const tr=document.createElement("tr");const vals=[item.full_name||"—",item.phone||"—",item.file_name||"بدون نام",item.file_size?((item.file_size/1048576).toFixed(2)+" MB"):"—",item.created_at?new Date(item.created_at).toLocaleString("fa-IR"):"—"];for(const v of vals){const td=document.createElement("td");td.textContent=v;tr.appendChild(td)}
-const td=document.createElement("td"),a=document.createElement("a");a.className="download";a.textContent="در حال آماده‌سازی";a.href="#";td.appendChild(a);
+const fmtSize=n=>n?((n/1048576).toFixed(2)+" MB"):"—";
+const saveBlob=(blob,name)=>{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+async function token(){const {data}=await client.auth.getSession();return data.session?.access_token||""}
+async function downloadFile(item,parts,b){
+const t=await token();if(!t)return alert("نشست منقضی شده، دوباره وارد شو.");
+parts.sort((x,y)=>x.idx-y.idx);
+if(parts.length===1){
+b.classList.add("busy");b.textContent="در حال دریافت...";
+const r=await fetch(c.SUPABASE_URL+"/functions/v1/kafinet-file?msg_id="+parts[0].msg_id,{headers:{Authorization:"Bearer "+t}});
+if(!r.ok){b.classList.remove("busy");b.textContent="دریافت ناموفق";return alert("دریافت فایل ناموفق بود.")}
+b.classList.remove("busy");b.classList.add("done");b.textContent="دانلود شد";
+saveBlob(await r.blob(),item.file_name);return;
+}
+b.classList.add("busy");const chunks=[];
+for(let i=0;i<parts.length;i++){
+b.textContent="دریافت بخش "+(i+1)+" از "+parts.length;
+const r=await fetch(c.SUPABASE_URL+"/functions/v1/kafinet-file?msg_id="+parts[i].msg_id,{headers:{Authorization:"Bearer "+t}});
+if(!r.ok){b.classList.remove("busy");b.textContent="دریافت ناموفق";return alert("دریافت بخش "+(i+1)+" ناموفق بود.")}
+chunks.push(await r.blob());
+}
+b.textContent="در حال چسباندن...";
+const blob=new Blob(chunks,{type:item.mime_type||"application/octet-stream"});
+b.classList.remove("busy");b.classList.add("done");b.textContent="دانلود شد";
+saveBlob(blob,item.file_name);
+}
+async function loadFiles(){
+const note=$("dashNotice"),body=$("uploadsBody");note.textContent="در حال دریافت فهرست...";body.replaceChildren();
+const {data:files,error}=await client.from("kafinet_files").select("*").order("created_at",{ascending:false}).limit(200);
+if(error){note.textContent="خطا در دریافت اطلاعات: "+error.message;return}
+if(!files.length){note.textContent="هنوز فایلی دریافت نشده است.";return}
+const {data:partsData}=await client.from("kafinet_parts").select("upload_id,idx,msg_id").in("upload_id",files.map(f=>f.id));
+const byFile={};(partsData||[]).forEach(p=>{(byFile[p.upload_id]=byFile[p.upload_id]||[]).push(p)});
+note.textContent=files.length+" مورد آخر نمایش داده می‌شود.";
+for(const item of files){
+const parts=byFile[item.id]||[];
+const tr=document.createElement("tr");
+const vals=[item.full_name||"—",item.phone||"—",item.file_name||"بدون نام",fmtSize(item.file_size),item.created_at?new Date(item.created_at).toLocaleString("fa-IR"):"—"];
+for(const v of vals){const td=document.createElement("td");td.textContent=v;tr.appendChild(td)}
+const td=document.createElement("td");
+if(parts.length<item.total_parts){const s=document.createElement("span");s.className="badge wait";s.textContent="دریافت "+parts.length+" از "+item.total_parts;td.appendChild(s);}
+else{
+const b=document.createElement("button");b.type="button";b.className="download";b.textContent=parts.length>1?"دانلود کامل ("+parts.length+" بخش)":"دانلود فایل";
+b.onclick=()=>downloadFile(item,parts.slice(),b);td.appendChild(b);
+}
 const db=document.createElement("button");db.type="button";db.className="danger";db.textContent="حذف";db.style.marginInlineStart="8px";td.appendChild(db);
-db.onclick=async()=>{if(!confirm("فایل «"+(item.file_name||"بدون نام")+"» و اطلاعاتش برای همیشه حذف شود؟"))return;db.disabled=true;db.textContent="در حال حذف...";const {error:de}=await client.from("upload").delete().eq("id",item.id);if(de){db.disabled=false;db.textContent="حذف نشد";alert("حذف انجام نشد: "+de.message);return}try{await client.storage.from(c.STORAGE_BUCKET).remove([item.file_path])}catch(e){}tr.remove();note.textContent="فایل حذف شد."};
+db.onclick=async()=>{if(!confirm("فایل «"+(item.file_name||"بدون نام")+"» و اطلاعاتش برای همیشه حذف شود؟"))return;db.disabled=true;db.textContent="در حال حذف...";const t=await token();const r=await fetch(c.SUPABASE_URL+"/functions/v1/kafinet-file",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify({action:"delete",upload_id:item.id})});if(!r.ok){db.disabled=false;db.textContent="حذف نشد";const j=await r.json().catch(()=>({}));return alert("حذف انجام نشد: "+(j.error||r.status))}tr.remove();note.textContent="فایل حذف شد."};
 tr.appendChild(td);body.appendChild(tr);
-const {data:link,error:linkError}=await client.storage.from(c.STORAGE_BUCKET).createSignedUrl(item.file_path,300);if(linkError){a.textContent="دریافت ناموفق";a.title=linkError.message}else{a.href=link.signedUrl;a.target="_blank";a.rel="noopener";a.textContent="دانلود فایل"}
-}}
+}
+}
 async function checkSession(){const {data}=await client.auth.getSession();if(!data.session){showLogin();return}if(data.session.user.id!==ADMIN_ID){await client.auth.signOut();showLogin();$("loginNotice").textContent="این حساب دسترسی مدیر سامانه را ندارد.";return}$("loginPanel").hidden=true;$("dashboard").hidden=false;await loadFiles()}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("loginBtn");b.disabled=true;b.textContent="در حال ورود...";$("loginNotice").textContent="";const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});b.disabled=false;b.textContent="ورود به پنل";if(error){$("loginNotice").textContent="ورود انجام نشد: "+error.message;return}if(data.user.id!==ADMIN_ID){await client.auth.signOut();$("loginNotice").textContent="این حساب، حساب مدیر ثبت‌شده نیست.";return}await checkSession()});
 $("refreshBtn").onclick=loadFiles;$("logoutBtn").onclick=async()=>{await client.auth.signOut();showLogin()};checkSession();

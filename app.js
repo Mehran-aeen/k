@@ -10,14 +10,14 @@ function render(){queue.hidden=!selected.length;list.innerHTML="";selected.forEa
 async function sha256(buf){try{const d=await crypto.subtle.digest("SHA-256",buf);return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){return""}}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=="x"?r:(r&3|8)).toString(16)});
 function setRow(row,done,total,label){const p=total?Math.min(100,Math.round(done/total*100)):0;row.querySelector(".progress-bar").style.width=p+"%";row.querySelector(".percent").textContent=label||p+"%"}
-async function sendChunk(c,uploadId,idx,total,f,meta,sha){
+async function sendChunk(c,uploadId,idx,total,f,meta,sha,chunk){
 for(let attempt=1;attempt<=3;attempt++){
 try{
 const fd=new FormData();
 fd.append("upload_id",uploadId);fd.append("index",String(idx));fd.append("total",String(total));
 fd.append("full_name",meta.name);fd.append("phone",meta.phone);fd.append("file_name",f.name);
 fd.append("file_size",String(f.size));fd.append("mime",f.type||"application/octet-stream");fd.append("sha256",sha);
-fd.append("chunk",new Blob([c]),"part.bin");
+fd.append("chunk",new Blob([chunk]),"part.bin");
 const r=await fetch(c.SUPABASE_URL+"/functions/v1/kafinet-upload",{method:"POST",body:fd});
 let j={};try{j=await r.json()}catch{}
 if(!r.ok||!j.ok)throw Error(j.error||("خطای سرور "+r.status));
@@ -39,7 +39,7 @@ const start=idx*CHUNK,end=Math.min(f.size,start+CHUNK);
 const buf=await f.slice(start,end).arrayBuffer();
 const sha=await sha256(buf);
 setRow(row,sent,f.size,"ارسال بخش "+(idx+1)+" از "+total);
-await sendChunk(buf,uploadId,idx,total,f,meta,sha);
+await sendChunk(c,uploadId,idx,total,f,meta,sha,buf);
 sent=end;
 setRow(row,sent,f.size,sent>=f.size?100+"%":undefined);
 }

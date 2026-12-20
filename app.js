@@ -1,48 +1,67 @@
 (()=>{
 const $=id=>document.getElementById(id),input=$("fileInput"),drop=$("dropzone"),queue=$("queue"),list=$("fileList"),notice=$("notice");
-let selected=[];
+const CHUNK=14*1024*1024, MAX_TOTAL=2*1024*1024*1024;
+let selected=[],busy=false;
 const size=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(2)+" MB";
 const digits=s=>s.replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 function msg(t,c=""){notice.textContent=t;notice.className="notice "+c}
-function add(fs){for(const f of Array.from(fs||[])){if(f.size>50*1024*1024){msg("حجم فایل «"+f.name+"» بیشتر از ۵۰ مگابایت است.","error");continue}if(!selected.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))selected.push(f)}render()}
-function render(){queue.hidden=!selected.length;list.innerHTML="";selected.forEach((f,i)=>{const r=document.createElement("div");r.className="file-row";r.innerHTML='<div class="file-type">▤</div><div class="file-meta"><b></b><small></small><div class="progress-wrap"><div class="progress-bar"></div></div></div><span class="percent">آماده</span>';r.querySelector("b").textContent=f.name;r.querySelector("small").textContent=size(f.size);r.dataset.index=i;list.appendChild(r)})}
-function send(f,row){
-return new Promise((ok,no)=>{
-const c=window.APP_CONFIG||{};
-if(!c.SUPABASE_ANON_KEY||c.SUPABASE_ANON_KEY.includes("PASTE_"))return no(Error("تنظیمات اتصال سایت کامل نیست."));
-const clean=f.name.replace(/[^\p{L}\p{N}._-]/gu,"_").slice(0,140);
-const path="incoming/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"-"+clean;
-const x=new XMLHttpRequest();
-x.open("POST",c.SUPABASE_URL+"/storage/v1/object/"+encodeURIComponent(c.STORAGE_BUCKET)+"/"+path.split("/").map(encodeURIComponent).join("/"));
-x.setRequestHeader("apikey",c.SUPABASE_ANON_KEY);x.setRequestHeader("Authorization","Bearer "+c.SUPABASE_ANON_KEY);x.setRequestHeader("Content-Type",f.type||"application/octet-stream");
-x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);row.querySelector(".progress-bar").style.width=p+"%";row.querySelector(".percent").textContent=p+"%"}};
-x.onload=async()=>{
-if(x.status<200||x.status>=300){let m="خطا در بارگذاری فایل";try{m=JSON.parse(x.responseText).message||m}catch{}return no(Error(m))}
+function add(fs){for(const f of Array.from(fs||[])){if(f.size>MAX_TOTAL){msg("حجم فایل «"+f.name+"» بیشتر از ۲ گیگابایت است.","error");continue}if(f.size===0){msg("فایل «"+f.name+"» خالی است.","error");continue}if(!selected.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))selected.push(f)}render()}
+function render(){queue.hidden=!selected.length;list.innerHTML="";selected.forEach((f,i)=>{const r=document.createElement("div");r.className="file-row";r.innerHTML='<div class="file-type">▤</div><div class="file-meta"><b></b><small></small><div class="progress-wrap"><div class="progress-bar"></div></div></div><span class="percent">آماده</span>';r.querySelector("b").textContent=f.name;const parts=Math.ceil(f.size/CHUNK);r.querySelector("small").textContent=size(f.size)+(parts>1?" · "+parts+" بخش":"");r.dataset.index=i;list.appendChild(r)})}
+async function sha256(buf){try{const d=await crypto.subtle.digest("SHA-256",buf);return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){return""}}
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=="x"?r:(r&3|8)).toString(16)});
+function setRow(row,done,total,label){const p=total?Math.min(100,Math.round(done/total*100)):0;row.querySelector(".progress-bar").style.width=p+"%";row.querySelector(".percent").textContent=label||p+"%"}
+async function sendChunk(c,uploadId,idx,total,f,meta,sha){
+for(let attempt=1;attempt<=3;attempt++){
 try{
-const payload={full_name:$("customerName").value.trim(),phone:digits($("customerPhone").value.trim()),file_name:f.name,file_path:path,file_size:f.size,mime_type:f.type||"application/octet-stream"};
-const response=await fetch(c.SUPABASE_URL+"/rest/v1/upload",{method:"POST",headers:{apikey:c.SUPABASE_ANON_KEY,Authorization:"Bearer "+c.SUPABASE_ANON_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(payload)});
-if(!response.ok){let detail="ثبت اطلاعات فایل ناموفق بود.";try{const e=await response.json();detail=e.message||e.details||detail}catch{}throw Error(detail)}
-row.querySelector(".percent").textContent="ارسال شد";ok(path)
-}catch(e){row.querySelector(".percent").textContent="ثبت ناموفق";no(e)}
-};
-x.onerror=()=>no(Error("ارتباط با سرور برقرار نشد."));x.send(f)
-})
+const fd=new FormData();
+fd.append("upload_id",uploadId);fd.append("index",String(idx));fd.append("total",String(total));
+fd.append("full_name",meta.name);fd.append("phone",meta.phone);fd.append("file_name",f.name);
+fd.append("file_size",String(f.size));fd.append("mime",f.type||"application/octet-stream");fd.append("sha256",sha);
+fd.append("chunk",new Blob([c]),"part.bin");
+const r=await fetch(c.SUPABASE_URL+"/functions/v1/kafinet-upload",{method:"POST",body:fd});
+let j={};try{j=await r.json()}catch{}
+if(!r.ok||!j.ok)throw Error(j.error||("خطای سرور "+r.status));
+return j;
+}catch(e){
+if(attempt===3)throw e;
+await new Promise(r=>setTimeout(r,1200*attempt));
+}
+}
+}
+async function send(f,row){
+const c=window.APP_CONFIG||{};
+if(!c.SUPABASE_URL)throw Error("تنظیمات اتصال سایت کامل نیست.");
+const meta={name:$("customerName").value.trim(),phone:digits($("customerPhone").value.trim()).replace(/[\s-]/g,"")};
+const total=Math.ceil(f.size/CHUNK)||1, uploadId=uuid();
+let sent=0;
+for(let idx=0;idx<total;idx++){
+const start=idx*CHUNK,end=Math.min(f.size,start+CHUNK);
+const buf=await f.slice(start,end).arrayBuffer();
+const sha=await sha256(buf);
+setRow(row,sent,f.size,"ارسال بخش "+(idx+1)+" از "+total);
+await sendChunk(buf,uploadId,idx,total,f,meta,sha);
+sent=end;
+setRow(row,sent,f.size,sent>=f.size?100+"%":undefined);
+}
+row.querySelector(".percent").textContent="ارسال شد";return uploadId;
 }
 $("chooseBtn").onclick=()=>input.click();
 input.onchange=()=>{add(input.files);input.value=""};
-$("clearBtn").onclick=()=>{selected=[];render();msg("فهرست فایل‌ها پاک شد.")};
+$("clearBtn").onclick=()=>{if(busy)return;selected=[];render();msg("فهرست فایل‌ها پاک شد.")};
 ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("dragover")}));
 ["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("dragover")}));
-drop.addEventListener("drop",e=>add(e.dataTransfer.files));
+drop.addEventListener("drop",e=>{if(!busy)add(e.dataTransfer.files)});
 $("uploadBtn").onclick=async()=>{
-if(!selected.length)return;
+if(!selected.length||busy)return;
 const name=$("customerName").value.trim(),phone=digits($("customerPhone").value.trim()).replace(/[\s-]/g,"");
 if(name.length<2){msg("لطفاً نام و نام خانوادگی را وارد کن.","error");$("customerName").focus();return}
 if(!/^0?\d{10,12}$/.test(phone)){msg("لطفاً شماره تماس معتبر وارد کن.","error");$("customerPhone").focus();return}
-const b=$("uploadBtn"),fs=[...selected],rs=[...list.querySelectorAll(".file-row")];b.disabled=true;b.textContent="در حال بارگذاری...";
+const b=$("uploadBtn"),fs=[...selected],rs=[...list.querySelectorAll(".file-row")];
+busy=true;b.disabled=true;b.textContent="در حال بارگذاری...";
+msg("در حال ارسال فایل‌ها، صفحه را نبند.");
 let done=0,failed=0;
-for(let i=0;i<fs.length;i++){try{await send(fs[i],rs[i]);done++}catch(e){failed++;rs[i].querySelector(".percent").textContent="ناموفق";msg(fs[i].name+": "+e.message,"error")}}
-b.disabled=false;b.textContent="شروع بارگذاری ←";
+for(let i=0;i<fs.length;i++){try{await send(fs[i],rs[i]);done++}catch(e){failed++;rs[i].querySelector(".percent").textContent="ناموفق";rs[i].querySelector(".progress-bar").style.background="#e05263";msg(fs[i].name+": "+e.message,"error")}}
+busy=false;b.disabled=false;b.textContent="شروع بارگذاری ←";
 if(failed===0){msg(done+" فایل با موفقیت ارسال و ثبت شد. ممنون از اعتمادت!","success");selected=[];render()}
 else msg(done+" فایل از "+fs.length+" فایل ثبت شد؛ "+failed+" مورد ناموفق بود. لطفاً دوباره بررسی کن.","error")
 }

@@ -1,6 +1,6 @@
 (()=>{
 const $=id=>document.getElementById(id),input=$("fileInput"),drop=$("dropzone"),queue=$("queue"),list=$("fileList"),notice=$("notice");
-const CHUNK=14*1024*1024, MAX_TOTAL=2*1024*1024*1024;
+const CHUNK=18*1024*1024, MAX_TOTAL=2*1024*1024*1024, PARALLEL=2;
 let selected=[],busy=false;
 const size=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(2)+" MB";
 const digits=s=>s.replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
@@ -33,16 +33,19 @@ const c=window.APP_CONFIG||{};
 if(!c.SUPABASE_URL)throw Error("تنظیمات اتصال سایت کامل نیست.");
 const meta={name:$("customerName").value.trim(),phone:digits($("customerPhone").value.trim()).replace(/[\s-]/g,"")};
 const total=Math.ceil(f.size/CHUNK)||1, uploadId=uuid();
-let sent=0;
-for(let idx=0;idx<total;idx++){
+const doneBytes={};
+const progress=()=>{const s=Object.values(doneBytes).reduce((a,b)=>a+b,0);setRow(row,s,f.size,s>=f.size?100+"%":undefined)};
+const work=async(idx)=>{
 const start=idx*CHUNK,end=Math.min(f.size,start+CHUNK);
 const buf=await f.slice(start,end).arrayBuffer();
 const sha=await sha256(buf);
-setRow(row,sent,f.size,"ارسال بخش "+(idx+1)+" از "+total);
 await sendChunk(c,uploadId,idx,total,f,meta,sha,buf);
-sent=end;
-setRow(row,sent,f.size,sent>=f.size?100+"%":undefined);
-}
+doneBytes[idx]=end-start;progress();
+};
+const todo=[];for(let i=0;i<total;i++)todo.push(i);
+const worker=async()=>{while(todo.length){const idx=todo.shift();await work(idx)}};
+setRow(row,0,f.size,"در حال ارسال...");
+await Promise.all(Array.from({length:Math.min(PARALLEL,total)},()=>worker()));
 row.querySelector(".percent").textContent="ارسال شد";return uploadId;
 }
 $("chooseBtn").onclick=()=>input.click();
